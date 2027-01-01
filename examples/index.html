@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>WorkLocal Core · Catalogue explorer</title>
+  <style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f6f7f3;color:#172e28;font:16px/1.5 system-ui,sans-serif}
+  header,main,footer{width:min(1040px,91vw);margin:auto}
+  header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  header{padding:24px 0;border-bottom:1px solid #acb9b1}
+  header strong{font-size:21px;letter-spacing:-.05em}header span{font-weight:500}
+  small,.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:650}
+  h1{font:normal clamp(38px,5.5vw,62px)/1.08 Georgia,serif;letter-spacing:-.04em;margin:32px 0 12px}
+  h2{font-size:19px;letter-spacing:-.02em;margin:0}
+  p{margin:0;color:#415c53}
+  .counts{display:grid;grid-template-columns:repeat(4,1fr);margin:26px 0 30px}
+  .counts div{background:#e2ebe5;padding:14px 20px;display:grid;gap:2px}
+  .counts div:first-child{background:#123e34;color:white}
+  .counts b{font:normal 30px Georgia,serif}
+  .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px}
+  label{font-size:14px;font-weight:600;display:grid;gap:6px}
+  input,select{width:100%;min-width:0;background:white;font:normal 16px system-ui;color:inherit;padding:12px 10px;border:1px solid #749084;border-radius:4px}
+  :focus-visible{outline:3px solid #ad4804;outline-offset:3px}
+  .row{margin:25px 0 12px}
+  #results{padding:0;list-style:none;margin:0}
+  li{padding:15px 0;border-top:1px solid #c8d3ca;display:flex;gap:6px 20px;align-items:center;flex-wrap:wrap}
+  li strong{font-size:17px}
+  li div{flex:1 1 270px}
+  li span{color:#14523f;font-size:14px;font-weight:650}
+  details{border-block:1px solid #aebfb4;margin-top:16px;padding:15px 0}
+  summary{cursor:pointer;font-weight:650}details p{margin:12px 0 5px}
+  footer{padding:20px 0 45px;color:#425e56;font-size:14px}
+  @media(max-width:620px){.filters{grid-template-columns:1fr;gap:10px}.counts{grid-template-columns:1fr 1fr}.counts div{padding:11px 15px}header{gap:4px}.row{align-items:flex-start;gap:6px}li{gap:6px}}
+  </style>
+</head>
+<body>
+<header><strong>WorkLocal <span>Core</span></strong><small>Interactive example · Fictional data</small></header>
+<main>
+  <h1>Which jobs are still open?</h1>
+  <p>Explore a sample of 11 observations as of 12 July 2027, 13:00 in Dublin. One vacancy was seen twice.</p>
+  <div class="counts" id="counts"></div>
+  <div class="filters">
+    <label>Search<input type="search" id="query" placeholder="Try library or analyst" autocomplete="off"></label>
+    <label>Location<select id="location"><option value="">All locations</option></select></label>
+    <label>Hours<select id="hours">
+      <option value="any">All schedules</option><option value="full-time">Full-time</option>
+      <option value="part-time">Part-time</option><option value="both">Both options</option>
+      <option value="unknown">Hours unspecified</option>
+    </select></label>
+  </div>
+  <div class="row"><h2 id="count" aria-live="polite"></h2><p>Mixed schedules appear in both filters.</p></div>
+  <ul id="results"></ul>
+  <details>
+    <summary>Why were some records left out?</summary>
+    <div id="audit"></div>
+  </details>
+  <noscript>Enable JavaScript to run this local example.</noscript>
+</main>
+<footer><span>Local data only · No live vacancies or applications</span><span>MIT licence</span></footer>
+<script type="module" src="./demo.js"></script>
+</body>
+</html>
