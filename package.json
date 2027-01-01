@@ -1,14 +1,35 @@
 {
   "name": "@shaikarham/worklocal-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Conservative deduplication, expiry checks and schedule filters for job listings.",
   "type": "module",
   "license": "MIT",
   "private": true,
-  "exports": "./src/index.js",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
   "scripts": {
     "test": "node --test",
     "example": "node examples/report.js"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "types": "./src/index.d.ts",
+  "files": [
+    "src/fields.js",
+    "src/index.js",
+    "src/index.d.ts",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShaikArham/worklocal_core.git"
+  }
 }

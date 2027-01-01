@@ -16,7 +16,25 @@ export function classifySchedule(label) {
 }
 
 const tracking = /^(utm_\w+|fbclid|gclid|msclkid|dclid|mc_cid|mc_eid)$/i;
-const routing = /^(id|job_?id|gh_jid|jid|mid|sid|job|req_?id|requisition_?id|vacancy_?id|lang|language|locale)$/i;
+const routing = /^(id|job_?id|gh_jid|jid|job|req_?id|requisition_?id|vacancy_?id|lang|language|locale)$/i;
+
+// Screen obvious contact details, including nested URL escapes. Reject malformed
+// paths conservatively. This is a guardrail, never a full redaction service.
+export function contactMarker(text) {
+  let s = text.normalize('NFKC');
+  for (let depth = 0; depth < 4; depth++) {
+    if (/[\u0000-\u001f\u007f@\u200b-\u200f\u202a-\u202e\u2066-\u2069]|mailto:|&(?:commat|#0*64|#x0*40);|\[at\]|\(at\)/i.test(s)) return true;
+    if (!/%[0-9a-f]{2}/i.test(s)) return false;
+    try { s = decodeURIComponent(s).normalize('NFKC'); } catch { return true; }
+  }
+  return true;
+}
+
+export function validHost(host) {
+  return typeof host === 'string' && host.length <= 253 &&
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(host) &&
+    !/\.(?:localhost|local|internal|home|lan|onion|arpa)$/i.test(host);
+}
 
 // Only support public HTTPS links with simple routing parameters. Do not fetch.
 export function canonicalJobUrl(value) {
@@ -24,12 +42,19 @@ export function canonicalJobUrl(value) {
       !/^https:\/\/[^/]/i.test(value) || /[\s\\\x00-\x1f\x7f]/.test(value)) return null;
   let url;
   try { url = new URL(value); } catch { return null; }
-  if (url.username || url.password || url.port ||
+  if (!validHost(url.hostname) || contactMarker(url.pathname) ||
+      /%(?:25|2f|5c|3f|23)/i.test(url.pathname) ||
+      url.username || url.password || url.port ||
       !/^#[a-z0-9._-]*$/i.test(url.hash || '#')) return null;
   url.hash = '';
+  const routes = new Set();
   for (const [key, val] of [...url.searchParams]) {
     if (tracking.test(key)) url.searchParams.delete(key);
-    else if (!routing.test(key) || !/^[\w.-]{1,128}$/.test(val)) return null;
+    else {
+      const field = key.toLowerCase().replaceAll('_', '');
+      if (!routing.test(key) || routes.has(field) || !/^[\w.-]{1,128}$/.test(val)) return null;
+      routes.add(field);
+    }
   }
   url.searchParams.sort();
   return url.href;

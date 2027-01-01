@@ -1,4 +1,4 @@
-import { canonicalJobUrl, classifySchedule, validDay, instant, calendarDay } from './fields.js';
+import { canonicalJobUrl, classifySchedule, validDay, instant, calendarDay, contactMarker, validHost } from './fields.js';
 export { canonicalJobUrl, classifySchedule };
 
 const allowed = new Set(['employer', 'title', 'location', 'url', 'observedAt',
@@ -7,19 +7,28 @@ const label = x => typeof x === 'string' && x.length <= 240 &&
   !/[\x00-\x1f\x7f]/.test(x) && x.trim() ? x.trim().replace(/\s+/g, ' ') : null;
 const key = s => s.normalize('NFC').toLowerCase();
 
-function validate(row, now) {
+function validate(row, now, hosts) {
   if (!row || typeof row !== 'object' || Array.isArray(row)) return 'invalid-row';
-  if (Object.keys(row).some(k => !allowed.has(k))) return 'unexpected-field';
+  const proto = Object.getPrototypeOf(row);
+  if (proto !== null && proto !== Object.prototype) return 'invalid-row';
+  for (const field of Reflect.ownKeys(row)) {
+    if (!allowed.has(field)) return 'unexpected-field';
+    const descriptor = Object.getOwnPropertyDescriptor(row, field);
+    if (!descriptor.enumerable || !('value' in descriptor)) return 'invalid-row';
+  }
+  row = Object.assign(Object.create(null), row);
   const employer = label(row.employer), title = label(row.title), location = label(row.location);
   if (!employer || !title || !location) return 'missing-label';
   const url = canonicalJobUrl(row.url);
   if (!url) return 'invalid-url';
+  if (hosts && !hosts.has(new URL(url).hostname)) return 'unapproved-host';
   const time = instant(row.observedAt);
   if (!Number.isFinite(time) || time > now) return 'invalid-observation';
   const status = row.status ?? 'unknown';
   if (!['open', 'closed', 'unknown'].includes(status)) return 'invalid-status';
   const requisition = label(row.requisition);
   if (row.requisition != null && !requisition) return 'invalid-requisition';
+  if ([employer, title, location, requisition].some(s => s && contactMarker(s))) return 'contact-marker';
   const deadline = row.deadline ?? null;
   if (deadline !== null && !validDay(deadline) && !Number.isFinite(instant(deadline))) {
     return 'invalid-deadline';
@@ -74,19 +83,24 @@ function resolve({ rows, ambiguous }, now, today) {
 
 /** Split a snapshot into open, closed, review and rejected lists without mutating input. */
 export function buildCatalogue(records, {
-  asOf = new Date().toISOString(), timeZone = 'Europe/Dublin'
+  asOf = new Date().toISOString(), timeZone = 'Europe/Dublin', allowedHosts
 } = {}) {
   if (!Array.isArray(records)) throw new TypeError('Expected an array of observations');
+  if (allowedHosts !== undefined && (!Array.isArray(allowedHosts) ||
+      !Array.from(allowedHosts).every(validHost))) {
+    throw new TypeError('Expected an array of exact hostnames');
+  }
+  const hosts = allowedHosts && new Set(allowedHosts.map(h => h.toLowerCase()));
   const now = instant(asOf);
   if (!Number.isFinite(now)) throw new RangeError('asOf requires an ISO timestamp with an offset');
   const today = calendarDay(now, timeZone);
   const result = { open: [], closed: [], review: [], rejected: [] };
   const clean = [];
-  records.forEach((row, index) => {
-    const entry = validate(row, now);
+  for (let index = 0; index < records.length; index++) {
+    const entry = validate(records[index], now, hosts);
     if (typeof entry === 'string') result.rejected.push({ index, reason: entry });
     else clean.push(entry);
-  });
+  }
   for (const group of groupRows(clean)) {
     const item = resolve(group, now, today);
     if (item.reason === 'open') result.open.push(item);
@@ -110,4 +124,13 @@ export function filterJobs(jobs, { query = '', location = '', schedule = 'any' }
       (job.schedule === 'both' && ['part-time', 'full-time'].includes(schedule));
     return fits && fold(job.location).includes(place) && words.every(word => text.includes(word));
   });
+}
+
+/** Count outcomes for a local quality report without copying any input strings. */
+export function catalogueCounts(records, options) {
+  const { open, closed, review, rejected } = buildCatalogue(records, options);
+  const schedules = { 'full-time': 0, 'part-time': 0, both: 0, unknown: 0 };
+  for (const item of open) schedules[item.schedule]++;
+  return { observations: records.length, open: open.length, closed: closed.length,
+    review: review.length, rejected: rejected.length, schedules };
 }

@@ -6,9 +6,11 @@ A small JavaScript library for turning repeated vacancy observations into a sear
 
 ## Try it locally
 
-Run these commands from the repository root with Node.js 20 or later. No install step or accounts are needed.
+Run the example with Node.js 20 or later. The source checkout works offline after cloning.
 
 ```sh
+git clone --branch v0.2.0 --depth 1 https://github.com/ShaikArham/worklocal_core.git
+cd worklocal_core
 node --test
 node examples/report.js
 node examples/export.js
@@ -19,6 +21,17 @@ Open the generated `catalogue-demo.html` in your browser. Select **Part-time** t
 The [fictional data](examples/listings.js) includes 11 observations. One opening appears twice. After grouping and validation, six roles are open, two are closed or expired, one needs review and one input has an impossible deadline.
 
 ![Local example with the part-time filter selected](examples/preview.png)
+
+## Install from source
+
+This project runs directly from GitHub with no build step. To use it in another Node.js project, clone this repository into a sibling directory, review the revision you want to use, then run these commands from your application.
+
+```sh
+npm install --ignore-scripts --no-audit --no-fund ../worklocal_core
+node --input-type=module -e "import { classifySchedule } from '@shaikarham/worklocal-core'; console.log(classifySchedule('Part-time'))"
+```
+
+The example prints `part-time`. TypeScript declarations ship with the library. You can also use the project without npm by importing the source files directly.
 
 ## Use the library
 
@@ -40,13 +53,28 @@ const row = {
 };
 const snapshot = buildCatalogue([row], {
   asOf: '2027-07-12T22:30:00Z',
-  timeZone: 'Europe/Dublin'
+  timeZone: 'Europe/Dublin',
+  allowedHosts: ['example.org']
 });
 const partTime = filterJobs(snapshot.open, { location: 'Dublin', schedule: 'part-time' });
 console.log(partTime.map(job => job.title)); // [ 'Studio assistant' ]
 ```
 
 In Dublin, that snapshot is at 23:30 during summer time. The listing expires 30 minutes later. If the employer specifies an exact deadline, supply the timestamp with its UTC offset instead.
+
+## Report coverage without exporting listings
+
+Save this example as `counts.mjs` next to the README. It reports one count for each unique opening, even when a mixed schedule appears in two filters.
+
+```js
+import { catalogueCounts } from './src/index.js';
+import { listings, asOf } from './examples/listings.js';
+
+const counts = catalogueCounts(listings, { asOf, allowedHosts: ['example.org'] });
+console.log(counts.observations, counts.open, counts.schedules.both); // 11 6 1
+```
+
+`catalogueCounts(records, options)` returns observation, open, closed, review and rejection counts, plus the four mutually exclusive schedule counts for open roles. No listing values appear in that report. The three decision buckets count grouped vacancies. Rejections count individual observations.
 
 ## Input contract
 
@@ -65,6 +93,8 @@ Supply an array of plain records from sources you have permission to use. Each r
 ## API
 
 ### `buildCatalogue(records, options)`
+
+For a publishing pipeline, supply `allowedHosts` as a trusted array of exact ASCII hostnames. Matching ignores case. An empty array refuses every destination. Omitting the option only enforces URL syntax and the built-in restrictions. A hostname match alone grants no permission to reuse a listing.
 
 The default snapshot uses the current instant and the Europe/Dublin calendar. For reproducible results pass an explicit `asOf` timestamp and an IANA `timeZone`. Timestamps support minute, second or millisecond precision.
 
@@ -91,10 +121,12 @@ Returns `full-time`, `part-time`, `both` or `unknown`. The classifier expects a 
 
 ### `canonicalJobUrl(value)`
 
-Returns a canonical URL or `null`. It removes common tracking parameters and simple anchors. Query keys for identifiers and languages are allowlisted in [fields.js](src/fields.js). Unsupported parameters, hash routes, custom ports and embedded credentials are rejected. URL parsing cannot establish who owns a host or whether a vacancy is live.
+Returns a canonical URL or `null`. It removes common tracking parameters and simple anchors. Query keys for identifiers and languages are allowlisted in [fields.js](src/fields.js). Unsupported or repeated routing parameters, hash routes, custom ports, local names, IP literals, encoded path delimiters and embedded credentials are rejected. URL parsing cannot establish who owns a host or whether a vacancy is live.
 
 ## Scope and privacy
 
 WorkLocal Core processes records locally. It makes no network requests and contains no live job data, accounts, scraping logic or application workflow. Apply your own checks for source permissions, link safety, data freshness and redaction before use. Never put personal information or secrets in a field. A syntactically valid field can still contain sensitive information.
 
 The package manifest disables accidental registry publication. The JavaScript source is available under the [MIT licence](LICENSE). See [Contributing](CONTRIBUTING.md) to add a test case or propose a change.
+
+Read the [security and privacy guide](SECURITY.md) for reporting and integration precautions. The [changelog](CHANGELOG.md) covers stricter validation in 0.2.0.

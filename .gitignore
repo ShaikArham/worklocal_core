@@ -10,3 +10,14 @@ coverage/
 *.sqlite*
 /local/
 /catalogue-demo.html
+*.tgz
+*.bundle
+*.zip
+*.sql
+*.csv
+*.pdf
+*.docx
+*.eml
+*.mbox
+.dev.vars*
+.wrangler/
